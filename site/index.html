@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mini Synth</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="A small piano keyboard with eight synthesized sounds.">
+  <meta name="theme-color" content="#fffff8">
+  <meta name="color-scheme" content="light">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Mini Synth">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="js/instruments.js">
+  <link rel="modulepreload" href="js/synth.js">
+  <link rel="modulepreload" href="js/audio.js">
+</head>
+<body>
+  <main id="app">
+    <button id="sound" type="button">
+      <span id="sound-name"></span>
+      <span id="sound-next"></span>
+    </button>
+    <div id="octave" role="group" aria-label="Octave">
+      <button id="octave-down" type="button" aria-label="Octave down">−</button>
+      <output id="span"></output>
+      <button id="octave-up" type="button" aria-label="Octave up">+</button>
+    </div>
+    <div id="range" role="group" aria-label="Range in octaves">
+      <button type="button" data-range="1" aria-label="1 octave">1</button>
+      <button type="button" data-range="1.5" aria-label="1.5 octaves">1½</button>
+      <button type="button" data-range="2" aria-label="2 octaves">2</button>
+      <span aria-hidden="true">oct</span>
+    </div>
+    <div id="keys" role="group" aria-label="Piano keyboard"></div>
+  </main>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
