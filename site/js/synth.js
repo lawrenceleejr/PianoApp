@@ -93,7 +93,7 @@ export function playNote(ctx, out, inst, midi, t, from = null) {
     const lp = ctx.createBiquadFilter();
     const cutoff = Math.min(hz * 2 ** (octave * track), MAX_HZ);
     lp.type = 'lowpass';
-    lp.Q.value = 0;
+    lp.Q.value = -3; // dB; no resonance
     lp.frequency.value = cutoff;
     lp.frequency.setValueAtTime(cutoff, t);
     lp.frequency.setTargetAtTime(cutoff * to, t, time);
