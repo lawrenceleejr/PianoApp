@@ -35,20 +35,20 @@ export const INSTRUMENTS = [
     length: 2.8, attack: 0.002, release: 0.5, decayTrack: 0.35,
     fm: [
       { mod: 1, index: 1.3, indexDecay: 2.0, level: 1.0, decay: 5.5 },                  // body
-      { mod: 14, index: 1.3, indexDecay: 0.9, level: 0.6, decay: 1.2, maxHz: 9500 },    // tine
+      { mod: 14, index: 1.3, indexDecay: 0.9, level: 0.6, decay: 1.2, maxHz: 7000 },    // tine
     ],
-    trim: [-22.1, -22.3, -22.9, -24, -24.1, -23.2, -21.9, -21.3, -21.2, -19.3, -19.6, -18.9, -15.8],
+    trim: [-22.1, -22.3, -22.9, -24, -24.1, -23.2, -22.2, -22.1, -22.2, -19.8, -19.1, -18.5, -15.9],
   },
   {
     id: 'felt', name: 'Felt piano',
-    length: 3.0, attack: 0.014, release: 0.7, decayTrack: 0.4,
+    length: 3.0, attack: 0.014, release: 0.7, decayTrack: 0.8,
     partials: [
       ...string(8, 0.0005, 1.3, 5),
       [1.0011, 0.5, 6.5],   // second, slightly mistuned string: slow beating
     ],
     lowpass: { hz: 950, track: 0.3, to: 0.5, time: 0.4 },
     noise: { type: 'lowpass', hz: 220, q: 0.7, level: 0.5, decay: 0.12, attack: 0.004 },
-    trim: [-16.3, -19.8, -22.2, -23.6, -24.4, -24.6, -24, -22.8, -21, -16, -13.4, -9.3, -2.1],
+    trim: [-17.6, -20.8, -22.9, -24, -24.4, -24.2, -23.1, -21.5, -19.1, -13.7, -10.8, -6.4, 0.7],
   },
   {
     id: 'sine', name: 'Sine',
@@ -67,7 +67,7 @@ export const INSTRUMENTS = [
       [17.55, 0.22, 0.35],
     ],
     noise: { type: 'highpass', hz: 5000, q: 0.7, level: 0.12, decay: 0.02 },
-    trim: [-14, -15.3, -17.6, -18.3, -18.4, -19.7, -20.1, -19, -14.8, -12.5, -14.6, -13.5, -11.3],
+    trim: [-14, -15.3, -17.6, -18.3, -18.3, -19.8, -20.1, -19, -14.8, -12.3, -14.6, -13.5, -11.3],
   },
   {
     id: 'marimba', name: 'Marimba',               // rosewood bar tuned 1 : 4 : ~10, short
@@ -78,7 +78,7 @@ export const INSTRUMENTS = [
       [9.6, 0.18, 0.07],
     ],
     noise: { type: 'bandpass', hz: 700, q: 1.2, level: 0.9, decay: 0.045 },
-    trim: [-9.6, -10, -10.1, -10.2, -10.9, -10, -10.5, -10.1, -9.1, -10.2, -9.3, -9.2, -9.2],
+    trim: [-9.8, -9.9, -10.1, -9.9, -10.6, -10.2, -10.2, -10, -9.2, -9.5, -9.3, -9.3, -9.4],
   },
   {
     id: 'vibes', name: 'Vibraphone',              // aluminium bar, soft mallet, motor on
@@ -102,7 +102,7 @@ export const INSTRUMENTS = [
     ],
     noise: { type: 'bandpass', hz: 260, q: 2, level: 1.4, decay: 0.09 },
     bend: { cents: 35, time: 0.025 },
-    trim: [-10.2, -8.9, -9.2, -11.2, -12.5, -13.8, -14.4, -14.1, -13.6, -11.8, -12.8, -12.6, -10.3],
+    trim: [-9.7, -9.1, -9.4, -11.2, -12.5, -13.8, -14.4, -14.1, -13.6, -11.8, -12.9, -12.9, -10.3],
   },
   {
     id: 'celesta', name: 'Celesta',               // free steel plates, felt hammer, resonator box
@@ -114,6 +114,6 @@ export const INSTRUMENTS = [
       [8.933, 0.07, 0.2],
     ],
     noise: { type: 'lowpass', hz: 500, q: 0.7, level: 0.2, decay: 0.04 },
-    trim: [-9.8, -10.9, -13.3, -15, -16, -17.1, -17.3, -17.6, -16.6, -13.2, -13.4, -13.1, -11.1],
+    trim: [-9.8, -10.9, -13.3, -15, -16, -17.1, -17.3, -17.6, -16.6, -13.3, -13.4, -13.1, -11.1],
   },
 ];
