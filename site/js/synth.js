@@ -18,7 +18,7 @@ function noiseBuffer(ctx) {
 }
 
 export function trimDb(inst, midi) {
-  const x = Math.min(Math.max((midi - 36) / 12, 0), inst.trim.length - 1);
+  const x = Math.min(Math.max((midi - 36) / 6, 0), inst.trim.length - 1);
   const i = Math.min(Math.floor(x), inst.trim.length - 2);
   return inst.trim[i] + (inst.trim[i + 1] - inst.trim[i]) * (x - i);
 }
@@ -164,7 +164,8 @@ export function playNote(ctx, out, inst, midi, t) {
 
 // Limiter, then a soft clipper that only touches what the limiter lets through.
 function createMaster(ctx) {
-  const THRESHOLD = -9;
+  const DRIVE = 3; // dB
+  const THRESHOLD = -5;
   const RATIO = 20;
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = THRESHOLD;
@@ -190,10 +191,13 @@ function createMaster(ctx) {
     return Math.sign(x) * (KNEE + room * Math.tanh((a - KNEE) / room));
   });
 
+  const input = ctx.createGain();
+  input.gain.value = 10 ** (DRIVE / 20);
+  input.connect(limiter);
   limiter.connect(scale);
   scale.connect(clip);
   clip.connect(ctx.destination);
-  return limiter;
+  return input;
 }
 
 export class Synth {

@@ -13,8 +13,8 @@ const rows = await page.evaluate(async () => {
   const { playNote, trimDb } = await import('/site/js/synth.js');
   const { analyse, loudness, gainFor } = await import('/tools/loudness.js');
   const SR = 48000;
-  const PEAK = 0.2;       // level of the reference: a 1 kHz tone, half a second
-  const MAX_PEAK = 0.4;   // never push a single note beyond this
+  const PEAK = 0.11;     // level of the reference: a 1 kHz tone, half a second
+  const MAX_PEAK = 0.45;  // never push a single note beyond this
   const ref = Float32Array.from({ length: SR / 2 }, (_, i) => PEAK * Math.sin((2 * Math.PI * 1000 * i) / SR));
   const target = loudness(analyse(ref, SR));
 
@@ -30,9 +30,7 @@ const rows = await page.evaluate(async () => {
       const peak = x.reduce((a, b) => Math.max(a, Math.abs(b)), 0);
       row.error.push(-need);
       row.peak.push(peak);
-      if (midi % 12 === 0) {
-        row.trim.push(trimDb(inst, midi) + Math.min(need, 20 * Math.log10(MAX_PEAK / peak)));
-      }
+      row.trim.push(trimDb(inst, midi) + Math.min(need, 20 * Math.log10(MAX_PEAK / peak)));
     }
     out.push(row);
   }
