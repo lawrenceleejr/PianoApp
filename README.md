@@ -7,6 +7,8 @@ On iPhone: open the link in Safari, then Share → Add to Home Screen.
 
 On a computer: `A W S E D F T G Y H U J K O L P ; ' ]` play, `Z`/`X` shift the octave.
 
+The keyboard has one to three rows, highest on top. Each row starts on a C.
+
 ## Files
 
 - `site/` is what GitHub Pages serves; there is no build step.
