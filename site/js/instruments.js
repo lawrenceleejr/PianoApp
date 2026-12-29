@@ -13,45 +13,55 @@
 //
 // Tone sources (use any combination)
 //   partials    [frequency ratio, level, decay] – decay is the time to fall 60 dB, at C4
-//   fm          { mod, index, indexDecay, level, decay, maxHz } – sine carrier at the note's
-//               pitch, modulated by a sine at `mod` times that pitch. `mod` is lowered on
-//               high notes to keep the modulator below maxHz.
 //   noise       { type, hz, q, level, decay, attack } – filtered noise burst (hammer, mallet, pluck)
 //
 // Shaping
+//   pickup      { offset, drive } – bends the partials like a magnetic pickup beside a moving
+//               tine: loud = rich in harmonics, mellowing to a sine as the note dies.
+//               `offset` favours the 2nd harmonic, `drive` adds bark
 //   lowpass     { hz, track, to, time } – cutoff at C4; `track` 1 follows the pitch;
 //               closes to `to` × cutoff with time constant `time`
 //   vibrato     { hz, cents, start, full } – depth fades in between `start` and `full` seconds
 //   tremolo     { hz, depth } – depth 0..1
 //   bend        { cents, time } – starts sharp and settles, like a plucked tine
 
-// Stretched harmonic series of a stiff string: f(n) = n · sqrt(1 + B·n²)
-const string = (count, B, rolloff, decay) =>
-  Array.from({ length: count }, (_, i) => {
-    const n = i + 1;
-    return [n * Math.sqrt(1 + B * n * n), n ** -rolloff, decay / n ** 0.7];
-  });
+// A hammered piano string, count partials long. Partials are stretched by the string's
+// stiffness (f(n) = n · sqrt(1 + B·n²)) and thinned where the hammer strikes, 1/8 of the
+// way along. Each has a loud part that dies fast; the lowest also have a faint, slightly
+// detuned one that lingers, which is the coupled strings of a real unison.
+const string = ({ count, B, rolloff, decay, linger }) => {
+  const partials = [];
+  for (let n = 1; n <= count; n++) {
+    const ratio = n * Math.sqrt(1 + B * n * n);
+    const level = (Math.sin((n * Math.PI) / 8) / Math.sin(Math.PI / 8)) * rolloff ** (n - 1);
+    if (Math.abs(level) < 0.003) continue;
+    partials.push([ratio, level, decay / n ** 0.6]);
+    if (n <= 3) partials.push([ratio * 1.0007, level * 0.2, linger / n ** 0.6]);
+  }
+  return partials;
+};
 
 export const INSTRUMENTS = [
   {
-    id: 'epiano', name: 'Electric piano',
-    length: 2.8, attack: 0.002, release: 0.5, decayTrack: 0.35,
-    fm: [
-      { mod: 1, index: 1.3, indexDecay: 2.0, level: 1.0, decay: 5.5 },                  // body
-      { mod: 14, index: 1.3, indexDecay: 0.9, level: 0.6, decay: 1.2, maxHz: 7000 },    // tine
+    id: 'epiano', name: 'Electric piano',        // Rhodes: tine and tonebar, pickup, dark amp
+    length: 3.2, attack: 0.003, release: 0.6, decayTrack: 0.35,
+    partials: [
+      [1, 0.45, 1.8],       // tine: the first bloom
+      [1, 0.55, 8],         // tonebar: the long sustain
+      [7.1, 0.05, 0.22],    // tine overtone: a hint of bell in the attack only
     ],
-    trim: [-22.1, -22.3, -22.9, -24, -24.1, -23.2, -22.2, -22.1, -22.2, -19.8, -19.1, -18.5, -15.9],
+    pickup: { offset: 0.4, drive: 0.75 },
+    lowpass: { hz: 1300, track: 0.45, to: 0.55, time: 0.5 },
+    noise: { type: 'lowpass', hz: 300, q: 0.7, level: 0.35, decay: 0.05 },
+    trim: [-6, -7, -10.5, -13.1, -15.2, -16.5, -16.7, -16.8, -16.8, -14.3, -14.4, -14.1, -10.3],
   },
   {
-    id: 'felt', name: 'Felt piano',
-    length: 3.0, attack: 0.014, release: 0.7, decayTrack: 0.6,
-    partials: [
-      ...string(8, 0.0005, 1.3, 5),
-      [1.0011, 0.5, 6.5],   // second, slightly mistuned string: slow beating
-    ],
-    lowpass: { hz: 950, track: 0.3, to: 0.5, time: 0.4 },
-    noise: { type: 'lowpass', hz: 220, q: 0.7, level: 0.5, decay: 0.12, attack: 0.004 },
-    trim: [-17, -20.3, -22.6, -23.8, -24.4, -24.4, -23.6, -22.2, -20.2, -14.9, -12.3, -8.2, -1],
+    id: 'felt', name: 'Felt piano',              // upright with the felt strip down
+    length: 2.0, attack: 0.005, release: 0.6, decayTrack: 0.45,
+    partials: string({ count: 12, B: 0.0004, rolloff: 0.72, decay: 1.1, linger: 2.6 }),
+    lowpass: { hz: 900, track: 0.4, to: 0.45, time: 0.12 },
+    noise: { type: 'lowpass', hz: 250, q: 0.7, level: 0.5, decay: 0.08, attack: 0.003 },
+    trim: [-21.3, -23.9, -25.7, -26.5, -26.2, -25, -23.3, -21.1, -19, -14.2, -10.7, -7.1, -2.7],
   },
   {
     id: 'sine', name: 'Sine',
@@ -71,7 +81,7 @@ export const INSTRUMENTS = [
       [17.55, 0.22, 0.35],
     ],
     noise: { type: 'highpass', hz: 5000, q: 0.7, level: 0.12, decay: 0.02 },
-    trim: [-14, -15.3, -17.6, -18.3, -18.3, -19.7, -20.1, -19, -14.8, -12.7, -14.6, -13.5, -11.3],
+    trim: [-14, -15.3, -17.6, -18.3, -18.3, -19.8, -20.1, -19, -14.8, -12.7, -14.6, -13.5, -11.3],
   },
   {
     id: 'marimba', name: 'Marimba',               // rosewood bar tuned 1 : 4 : ~10, short
@@ -82,7 +92,7 @@ export const INSTRUMENTS = [
       [9.6, 0.18, 0.07],
     ],
     noise: { type: 'bandpass', hz: 700, q: 1.2, level: 0.9, decay: 0.045 },
-    trim: [-9.6, -10, -10, -10, -9.8, -9.8, -10.3, -10.1, -10.2, -10.2, -9.2, -9.7, -9.2],
+    trim: [-9.6, -10.1, -10.1, -9.6, -11.1, -9.9, -10.2, -10.2, -9.3, -10.1, -9.3, -9.1, -8.9],
   },
   {
     id: 'vibes', name: 'Vibraphone',              // aluminium bar, soft mallet, motor on
@@ -106,7 +116,7 @@ export const INSTRUMENTS = [
     ],
     noise: { type: 'bandpass', hz: 260, q: 2, level: 1.4, decay: 0.09 },
     bend: { cents: 35, time: 0.025 },
-    trim: [-11.1, -10.6, -12.5, -13.9, -14.3, -15.3, -15.7, -15, -13.5, -11.1, -11.9, -11, -9.2],
+    trim: [-10.8, -10.6, -12.6, -13.9, -14.3, -15.3, -15.8, -14.8, -13.7, -11, -11.9, -11.2, -9.3],
   },
   {
     id: 'celesta', name: 'Celesta',               // free steel plates, felt hammer, resonator box
@@ -118,6 +128,6 @@ export const INSTRUMENTS = [
       [8.933, 0.07, 0.2],
     ],
     noise: { type: 'lowpass', hz: 500, q: 0.7, level: 0.2, decay: 0.04 },
-    trim: [-9.8, -10.9, -13.3, -15, -16, -17.1, -17.3, -17.6, -16.6, -13.3, -13.4, -13.1, -11.1],
+    trim: [-9.8, -10.9, -13.3, -15, -16, -17.1, -17.3, -17.6, -16.6, -13.3, -13.4, -13.2, -11.2],
   },
 ];

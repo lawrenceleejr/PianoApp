@@ -17,6 +17,21 @@ function noiseBuffer(ctx) {
   return buf;
 }
 
+const PICKUP_RANGE = 2; // accepts partials adding up to ±2
+const pickupCurves = new WeakMap();
+function pickupCurve(pickup) {
+  let curve = pickupCurves.get(pickup);
+  if (!curve) {
+    const { offset, drive } = pickup;
+    const field = (x) => 1 / (1 + (x * drive - offset) ** 2);
+    const slope = (2 * offset * drive) / (1 + offset ** 2) ** 2; // so quiet input passes unchanged
+    curve = Float32Array.from({ length: 2049 }, (_, i) =>
+      (field((i / 1024 - 1) * PICKUP_RANGE) - field(0)) / slope);
+    pickupCurves.set(pickup, curve);
+  }
+  return curve;
+}
+
 export function trimDb(inst, midi) {
   const x = Math.min(Math.max((midi - 36) / 6, 0), inst.trim.length - 1);
   const i = Math.min(Math.floor(x), inst.trim.length - 2);
@@ -87,6 +102,18 @@ export function playNote(ctx, out, inst, midi, t, from = null) {
     bus = lp;
   }
 
+  if (inst.pickup) {
+    const block = ctx.createBiquadFilter(); // the bent wave is lopsided: remove its DC
+    block.type = 'highpass';
+    block.frequency.value = 20;
+    block.connect(bus);
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = pickupCurve(inst.pickup);
+    shaper.connect(block);
+    nodes.push(block, shaper);
+    bus = gain(1 / PICKUP_RANGE, shaper);
+  }
+
   const pitched = [];
   for (const [ratio, amp, decay] of inst.partials || []) {
     if (f0 * ratio > MAX_HZ) continue;
@@ -103,19 +130,6 @@ export function playNote(ctx, out, inst, midi, t, from = null) {
       o.start(t);
     }
     pitched.push(o);
-  }
-  for (const op of inst.fm || []) {
-    const g = gain(0, bus);
-    decaying(g.gain, op.level, op.decay * decayScale);
-    const carrier = osc(f0, g);
-    carrier.start(t);
-    pitched.push(carrier);
-    const ratio = Math.max(1, Math.min(op.mod, Math.floor((op.maxHz || MAX_HZ) / f0)));
-    const depth = gain(0, carrier.frequency);
-    // Low notes get a richer spectrum, high notes a purer one, as on the real thing.
-    const index = op.index * 2 ** (-octave * 0.3);
-    decaying(depth.gain, index * f0 * ratio, op.indexDecay * decayScale);
-    osc(f0 * ratio, depth).start(t);
   }
 
   let vibratoGate = null; // closed when another note takes over the oscillators
