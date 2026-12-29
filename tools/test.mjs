@@ -98,6 +98,22 @@ async function audio() {
       out.mono[name] = [tone(x, 440, 0.5), tone(x, 659.26, 0.5)];
     }
 
+    const legato = await render(1.5, (c) => {
+      const s = new Synth(c);
+      s.noteOn(by('sine'), 57, 0.01);
+      s.noteOn(by('sine'), 69, 0.5);
+      s.noteOn(by('sine'), 57, 0.52); // again, mid-glide
+      s.noteOn(by('sine'), 69, 0.8);
+    });
+    const hz = (x, a, w) => {
+      const z = [];
+      for (let i = Math.round(a * SR); i < (a + w) * SR; i++) if (x[i] <= 0 && x[i + 1] > 0) z.push(i + x[i] / (x[i] - x[i + 1]));
+      return ((z.length - 1) * SR) / (z.at(-1) - z[0]);
+    };
+    // The limiter delays everything by 6 ms.
+    out.glide = { before: hz(legato, 0.7, 0.08), during: hz(legato, 0.816, 0.02), after: hz(legato, 1, 0.2),
+      click: await click(legato, 0.45, 1.2) };
+
     out.voices = await (async () => {
       const ctx = new OfflineAudioContext(1, SR, SR);
       const s = new Synth(ctx);
@@ -118,6 +134,10 @@ async function audio() {
     r.vibrato.map((v) => `±${v.toFixed(1)}c`).join(' '));
   const ratio = ([old, fresh]) => old / fresh;
   check('sine is monophonic', ratio(r.mono.sine) < 0.001 && r.mono.sine[1] > 0.05, ratio(r.mono.sine).toExponential(1));
+  const g = r.glide;
+  check('sine glides briefly, then is in tune', Math.abs(g.before - 220) < 0.3 && g.during > 240 && g.during < 420 &&
+    Math.abs(g.after - 440) < 0.3, [g.before, g.during, g.after].map((v) => v.toFixed(1)).join(' → '));
+  check('glide is click-free', g.click < 0.002, g.click.toFixed(5));
   check('other sounds stay polyphonic', ratio(r.mono.vibes) > 0.3 && ratio(r.mono.mixed) > 0.3);
   check('voice cap', r.voices === 16, r.voices);
 }
@@ -246,6 +266,13 @@ async function touch(name, width, height) {
   await send('touchEnd', []);
   const slid = await notes(page);
   check(`${name}: slide up into the next row`, slid[0] === 60 && slid.at(-1) === 72, slid.join());
+  const mid = (x, id) => [width / 2 + x, 24, id];
+  await send('touchStart', [mid(-20, 0), mid(20, 1)]);
+  for (let d = 40; d <= 160; d += 20) await send('touchMove', [mid(-d, 0), mid(d, 1)]);
+  await send('touchEnd', []);
+  await page.mouse.wheel(0, 300);
+  check(`${name}: page cannot be zoomed or scrolled`,
+    await page.evaluate(() => visualViewport.scale === 1 && scrollY === 0 && visualViewport.offsetTop === 0));
   for (const n of [3, 1]) {
     await pick(page, 'rows', n === 1 ? '1 row' : `${n} rows`);
     if (shots) await page.screenshot({ path: `${shots}/${name}-${n}.png` });

@@ -8,6 +8,8 @@
 //   trim        loudness correction in dB at C2 F#2 C3 F#3 ... C8, interpolated between.
 //               Written by `node tools/calibrate.mjs --write`; rerun it after changing a sound.
 //   mono        true = one note at a time; a new note replaces the old one
+//   glide       with mono and partials: slide from the note still sounding to the new one
+//               (time constant in seconds; it arrives after about three of them)
 //
 // Tone sources (use any combination)
 //   partials    [frequency ratio, level, decay] – decay is the time to fall 60 dB, at C4
@@ -53,7 +55,8 @@ export const INSTRUMENTS = [
   },
   {
     id: 'sine', name: 'Sine',
-    length: 2.5, attack: 0.07, release: 0.6, decayTrack: 0, mono: true,
+    length: 2.5, attack: 0.07, release: 0.6, decayTrack: 0,
+    mono: true, glide: 0.03,
     partials: [[1, 1, 30]],
     vibrato: { hz: 5.5, cents: 25, start: 0.8, full: 1.4 },
     trim: [-6.8, -6.8, -6.8, -7.6, -10.7, -13, -14.7, -15.9, -15.5, -12.5, -16.3, -19.1, -17.5],

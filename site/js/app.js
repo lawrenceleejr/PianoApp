@@ -275,10 +275,12 @@ addEventListener('keyup', (e) => release(e.code));
 for (const type of ['pointerdown', 'touchstart']) addEventListener(type, unlock, { capture: true, passive: true });
 for (const type of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(type, unlockForSure, true);
 
-// No magnifier, text selection, pinch zoom or long-press menu on an instrument.
+// Behave like an app: no page zoom or scroll, magnifier, text selection or long-press menu.
+// (iOS Safari ignores user-scalable=no in a tab, hence the gesture and touchmove handlers;
+// `wheel` covers trackpad scrolling and pinching.)
 keysEl.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-for (const type of ['gesturestart', 'contextmenu', 'dragstart']) {
-  document.addEventListener(type, (e) => e.preventDefault());
+for (const type of ['touchmove', 'gesturestart', 'gesturechange', 'wheel', 'dblclick', 'contextmenu', 'dragstart']) {
+  document.addEventListener(type, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 }
 
 load();

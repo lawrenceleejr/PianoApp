@@ -23,14 +23,17 @@ export function trimDb(inst, midi) {
   return inst.trim[i] + (inst.trim[i + 1] - inst.trim[i]) * (x - i);
 }
 
-// Schedules one complete note. Returns { end, damp(when) }.
-export function playNote(ctx, out, inst, midi, t) {
+// Schedules one complete note and returns its voice. With `from`, the note takes over
+// that voice's oscillators and glides from its pitch; one continuous wave, so nothing
+// can cancel or click where the two notes overlap.
+export function playNote(ctx, out, inst, midi, t, from = null) {
   const f0 = 440 * 2 ** ((midi - 69) / 12);
   const octave = (midi - 60) / 12;
   const decayScale = 2 ** (-octave * inst.decayTrack);
   const end = t + inst.length;
-  const nodes = [];
-  const sources = [];
+  let nodes = [];
+  let sources = [];
+  const adopted = from ? from.handOver(t) : [];
 
   const gain = (value, to) => {
     const g = ctx.createGain();
@@ -67,7 +70,7 @@ export function playNote(ctx, out, inst, midi, t) {
   if (inst.tremolo) {
     const { hz, depth } = inst.tremolo;
     bus = gain(1 - depth / 2, bus);
-    osc(hz, gain(depth / 2, bus.gain));
+    osc(hz, gain(depth / 2, bus.gain)).start(t);
   }
   const noiseBus = bus;
   if (inst.lowpass) {
@@ -89,30 +92,42 @@ export function playNote(ctx, out, inst, midi, t) {
     if (f0 * ratio > MAX_HZ) continue;
     const g = gain(0, bus);
     decaying(g.gain, amp, decay * decayScale);
-    pitched.push(osc(f0 * ratio, g));
+    let o = adopted.shift();
+    if (o) {
+      o.connect(g);
+      o.frequency.setTargetAtTime(f0 * ratio, t, inst.glide);
+      nodes.push(o);
+      sources.push(o);
+    } else {
+      o = osc(f0 * ratio, g);
+      o.start(t);
+    }
+    pitched.push(o);
   }
   for (const op of inst.fm || []) {
     const g = gain(0, bus);
     decaying(g.gain, op.level, op.decay * decayScale);
     const carrier = osc(f0, g);
+    carrier.start(t);
     pitched.push(carrier);
     const ratio = Math.max(1, Math.min(op.mod, Math.floor((op.maxHz || MAX_HZ) / f0)));
     const depth = gain(0, carrier.frequency);
     // Low notes get a richer spectrum, high notes a purer one, as on the real thing.
     const index = op.index * 2 ** (-octave * 0.3);
     decaying(depth.gain, index * f0 * ratio, op.indexDecay * decayScale);
-    osc(f0 * ratio, depth);
+    osc(f0 * ratio, depth).start(t);
   }
 
+  let vibratoGate = null; // closed when another note takes over the oscillators
   if (inst.vibrato) {
     const { hz, cents, start, full } = inst.vibrato;
-    const depth = ctx.createGain();
-    depth.gain.value = 0;
+    vibratoGate = ctx.createGain();
+    nodes.push(vibratoGate);
+    for (const o of pitched) vibratoGate.connect(o.detune);
+    const depth = gain(0, vibratoGate);
     depth.gain.setValueAtTime(0, t + start);
     depth.gain.linearRampToValueAtTime(cents, t + full);
-    nodes.push(depth);
-    for (const o of pitched) depth.connect(o.detune);
-    osc(hz, depth);
+    osc(hz, depth).start(t);
   }
   if (inst.bend) {
     for (const o of pitched) {
@@ -139,13 +154,14 @@ export function playNote(ctx, out, inst, midi, t) {
     src.connect(filter);
     nodes.push(filter, src);
     sources.push(src);
+    src.start(t);
   }
 
-  for (const s of sources) {
-    s.start(t);
-    s.stop(end + 0.01);
-  }
-  sources[0].onended = () => nodes.forEach((n) => n.disconnect());
+  for (const s of sources) s.stop(end + 0.01);
+  const cleanUpAfter = (source) => {
+    source.onended = () => nodes.forEach((n) => n.disconnect());
+  };
+  cleanUpAfter(sources[0]);
 
   const voice = {
     inst,
@@ -158,6 +174,18 @@ export function playNote(ctx, out, inst, midi, t) {
       cut.gain.setTargetAtTime(0, when, FADE);
       for (const s of sources) s.stop(stop);
       voice.end = stop;
+    },
+    handOver(when) {
+      const given = pitched.splice(0);
+      nodes = nodes.filter((n) => !given.includes(n));
+      sources = sources.filter((s) => !given.includes(s));
+      for (const o of given) o.onended = null;
+      if (vibratoGate) {
+        vibratoGate.gain.setValueAtTime(1, when);
+        vibratoGate.gain.setTargetAtTime(0, when, 0.01);
+      }
+      if (sources.length) cleanUpAfter(sources[0]);
+      return given;
     },
   };
   return voice;
@@ -209,15 +237,17 @@ export class Synth {
   }
 
   noteOn(inst, midi, t = this.ctx.currentTime + 0.003) {
+    let from = null; // the note to glide from
     this.voices = this.voices.filter((v) => {
       if (v.end <= t) return false;
       const replaced = v.midi === midi || (inst.mono && v.inst === inst);
       if (!replaced) return true;
+      if (inst.glide && v.inst === inst) from = v;
       v.damp(t); // fade the old note under the new one
       return false;
     });
     while (this.voices.length >= MAX_VOICES) this.voices.shift().damp(t);
-    this.voices.push(playNote(this.ctx, this.out, inst, midi, t));
+    this.voices.push(playNote(this.ctx, this.out, inst, midi, t, from));
   }
 
   silence() {
