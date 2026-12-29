@@ -8,9 +8,17 @@ const $ = (id) => document.getElementById(id);
 const STORE = 'mini-synth';
 const MIN_OCTAVE = 2;
 const MAX_OCTAVE = 6;
-const SEMITONES = { 1: 12, 1.5: 17, 2: 24 }; // range in octaves -> distance to the top key
+const TOP_NOTE = 108; // C8
+// Width of a row in octaves -> semitones to its last key, and to the start of the row
+// above. Every row starts on a C, so 1½-octave rows overlap by half an octave.
+const SPAN = { 1: 12, 1.5: 17, 2: 24 };
+const STEP = { 1: 12, 1.5: 12, 2: 24 };
+const ROWS = [1, 2, 3];
 
-const state = { sound: 0, octave: 4, range: 1.5 };
+const state = { sound: 0, octave: 4, range: 1.5, rows: 2 };
+
+const topKey = () => (state.rows - 1) * STEP[state.range] + SPAN[state.range];
+const maxOctave = () => Math.min(MAX_OCTAVE, Math.floor((TOP_NOTE - topKey()) / 12) - 1);
 
 function load() {
   try {
@@ -20,14 +28,15 @@ function load() {
     if (Number.isInteger(saved.octave) && saved.octave >= MIN_OCTAVE && saved.octave <= MAX_OCTAVE) {
       state.octave = saved.octave;
     }
-    if (Object.hasOwn(SEMITONES, saved.range)) state.range = Number(saved.range);
+    if (Object.hasOwn(SPAN, saved.range)) state.range = Number(saved.range);
+    if (ROWS.includes(saved.rows)) state.rows = saved.rows;
   } catch {}
+  state.octave = Math.min(state.octave, maxOctave());
 }
 
 function save() {
   try {
-    const { octave, range } = state;
-    localStorage.setItem(STORE, JSON.stringify({ sound: INSTRUMENTS[state.sound].id, octave, range }));
+    localStorage.setItem(STORE, JSON.stringify({ ...state, sound: INSTRUMENTS[state.sound].id }));
   } catch {}
 }
 
@@ -47,66 +56,79 @@ const CODES = [
 ];
 const HINTS = 'A W S E D F T G Y H U J K O L P ; \' ]'.split(' ');
 
+const ROW_GAP = 8; // px, as in style.css
+
 const keysEl = $('keys');
-let keys = [];       // { el, label, black, x, w } – index is semitones above the lowest key
-let whites = [];     // indices of the white keys, left to right
+let rows = []; // lowest first: { whites: [key], blacks: [key] }
+let keys = []; // all keys: { el, label, semitone (above the lowest key), x, w }
 
-const midiOf = (index) => 12 * (state.octave + 1) + index;
-const noteName = (index) => NAMES[index % 12] + (state.octave + Math.floor(index / 12));
+const midiOf = (key) => 12 * (state.octave + 1) + key.semitone;
+const noteName = (semitone) => NAMES[semitone % 12] + (state.octave + Math.floor(semitone / 12));
 
-function buildKeys() {
-  keys = [];
-  whites = [];
-  const count = SEMITONES[state.range] + 1;
-  for (let i = 0; i < count; i++) if (!(i % 12 in BLACK)) whites.push(i);
-  let white = 0;
+function buildRow(start) {
+  const row = { whites: [], blacks: [], el: document.createElement('div') };
+  row.el.className = 'row';
+  const count = SPAN[state.range] + 1;
+  const whiteCount = [...Array(count).keys()].filter((i) => !(i % 12 in BLACK)).length;
   for (let i = 0; i < count; i++) {
     const black = i % 12 in BLACK;
-    const w = (black ? BLACK_WIDTH : 1) / whites.length;
-    const x = black ? (white + BLACK[i % 12]) / whites.length - w / 2 : white++ / whites.length;
+    const w = (black ? BLACK_WIDTH : 1) / whiteCount;
+    const x = row.whites.length / whiteCount + (black ? BLACK[i % 12] / whiteCount - w / 2 : 0);
     const el = document.createElement('div');
     el.className = `key ${black ? 'black' : 'white'}`;
     el.style.left = `${x * 100}%`;
     el.style.width = `${w * 100}%`;
     if (black) el.style.height = `${BLACK_HEIGHT * 100}%`;
-    const hint = document.createElement('span');
-    hint.className = 'hint';
-    hint.textContent = HINTS[i] || '';
     const label = document.createElement('span');
-    el.append(hint, label);
-    keys.push({ el, label, black, x, w });
+    el.append(label);
+    (black ? row.blacks : row.whites).push({ el, label, semitone: start + i, x, w });
   }
   // White keys first, so the black ones are painted on top.
-  keysEl.replaceChildren(...keys.filter((k) => !k.black).map((k) => k.el),
-    ...keys.filter((k) => k.black).map((k) => k.el));
-  held.clear();
+  row.el.append(...row.whites.map((k) => k.el), ...row.blacks.map((k) => k.el));
+  return row;
 }
 
+function buildKeys() {
+  rows = Array.from({ length: state.rows }, (_, i) => buildRow(i * STEP[state.range]));
+  keys = rows.flatMap((r) => [...r.whites, ...r.blacks]);
+  keysEl.replaceChildren(...rows.map((r) => r.el).reverse()); // high notes on top
+  $('app').dataset.rows = state.rows;
+  HINTS.forEach((text, semitone) => {
+    const key = keyForSemitone(semitone);
+    if (!key) return;
+    const hint = document.createElement('span');
+    hint.className = 'hint';
+    hint.textContent = text;
+    key.el.prepend(hint);
+  });
+  held.clear();
+  last.clear();
+}
+
+// Computer keys start on the lowest row and carry on into the next one.
+const keyForSemitone = (semitone) => keys.find((k) => k.semitone === semitone);
+
 function render() {
-  const { sound, octave, range } = state;
-  const next = INSTRUMENTS[(sound + 1) % INSTRUMENTS.length].name;
-  $('sound-name').textContent = INSTRUMENTS[sound].name;
-  $('sound-next').textContent = `next: ${next.toLowerCase()}`;
-  $('sound').setAttribute('aria-label', `Sound: ${INSTRUMENTS[sound].name}. Change to ${next}`);
-  $('span').textContent = `${noteName(0)}–${noteName(keys.length - 1)}`;
+  const { sound, octave, range, rows: rowCount } = state;
+  soundMenu.show(sound);
+  rangeMenu.show(range);
+  rowsMenu.show(rowCount);
+  $('span').textContent = `${noteName(0)}–${noteName(topKey())}`;
   $('octave-down').disabled = octave <= MIN_OCTAVE;
-  $('octave-up').disabled = octave >= MAX_OCTAVE;
-  for (const b of document.querySelectorAll('[data-range]')) {
-    b.setAttribute('aria-pressed', String(Number(b.dataset.range) === range));
-  }
-  keys.forEach((k, i) => { if (i % 12 === 0) k.label.textContent = noteName(i); });
+  $('octave-up').disabled = octave >= maxOctave();
+  for (const k of keys) if (k.semitone % 12 === 0) k.label.textContent = noteName(k.semitone);
 }
 
 // -------------------------------------------------------------- playing
 
-// Finger, mouse or computer key -> index of the key it is on (null = none).
-// Indices rather than notes, so shifting the octave under a resting finger is silent.
+// Finger, mouse or computer key -> the piano key it is on (null = none).
+// Keys rather than notes, so shifting the octave under a resting finger is silent.
 const held = new Map();
 
-function hold(id, index) {
-  if (held.get(id) === index) return;
-  held.set(id, index);
-  if (index !== null) play(INSTRUMENTS[state.sound], midiOf(index), id);
+function hold(id, key) {
+  if (held.get(id) === key) return;
+  held.set(id, key);
+  if (key) play(INSTRUMENTS[state.sound], midiOf(key), id);
   showHeld();
 }
 
@@ -116,16 +138,20 @@ function release(id) {
 
 function showHeld() {
   const down = new Set(held.values());
-  keys.forEach((k, i) => k.el.classList.toggle('down', down.has(i)));
+  for (const k of keys) k.el.classList.toggle('down', down.has(k));
 }
 
 function keyAt(clientX, clientY, box) {
   const x = (clientX - box.left) / box.width;
-  const y = (clientY - box.top) / box.height;
-  if (x < 0 || x >= 1 || y < 0 || y > 1) return null;
-  if (y < BLACK_HEIGHT) {
-    const i = keys.findIndex((k) => k.black && x >= k.x && x < k.x + k.w);
-    if (i >= 0) return i;
+  const y = clientY - box.top;
+  if (x < 0 || x >= 1 || y < 0 || y > box.height) return null;
+  // The gap below a row counts as part of its white keys.
+  const pitch = (box.height + ROW_GAP) / rows.length;
+  const fromTop = Math.min(Math.floor(y / pitch), rows.length - 1);
+  const { whites, blacks } = rows[rows.length - 1 - fromTop];
+  if (y - fromTop * pitch < BLACK_HEIGHT * (pitch - ROW_GAP)) {
+    const black = blacks.find((k) => x >= k.x && x < k.x + k.w);
+    if (black) return black;
   }
   return whites[Math.floor(x * whites.length)];
 }
@@ -146,7 +172,9 @@ addEventListener('pointermove', (e) => {
   const dx = e.clientX - from.x;
   const dy = e.clientY - from.y;
   // A quick swipe can jump several keys between two events: walk the line.
-  const steps = Math.max(1, Math.ceil(Math.abs(dx) / (box.width / whites.length / 3)));
+  const stepX = box.width / rows[0].whites.length / 3;
+  const stepY = box.height / rows.length / 4;
+  const steps = Math.ceil(Math.max(1, Math.abs(dx) / stepX, Math.abs(dy) / stepY));
   for (let s = 1; s <= steps; s++) {
     hold(e.pointerId, keyAt(from.x + (dx * s) / steps, from.y + (dy * s) / steps, box));
   }
@@ -170,19 +198,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) relea
 
 // ------------------------------------------------------------- controls
 
-function nextSound() {
-  state.sound = (state.sound + 1) % INSTRUMENTS.length;
-  changed();
-}
 function shiftOctave(by) {
-  const octave = Math.min(MAX_OCTAVE, Math.max(MIN_OCTAVE, state.octave + by));
+  const octave = Math.min(maxOctave(), Math.max(MIN_OCTAVE, state.octave + by));
   if (octave === state.octave) return;
   state.octave = octave;
   changed();
 }
-function setRange(range) {
-  if (range === state.range) return;
-  state.range = range;
+function setLayout(layout) {
+  Object.assign(state, layout);
+  state.octave = Math.min(state.octave, maxOctave());
   buildKeys();
   changed();
 }
@@ -190,6 +214,29 @@ function changed() {
   render();
   save();
 }
+
+// options: [[value, text]]
+function menu(id, options, onChange) {
+  const [text, select] = $(id).children;
+  select.append(...options.map(([value, label]) => new Option(label, value)));
+  let byPointer = false;
+  select.addEventListener('pointerdown', () => { byPointer = true; });
+  select.addEventListener('keydown', () => { byPointer = false; });
+  select.addEventListener('change', () => {
+    onChange(Number(select.value));
+    if (byPointer) select.blur(); // hand the computer keyboard back to the piano
+  });
+  return {
+    show(value) {
+      select.value = value;
+      text.textContent = select.selectedOptions[0].text;
+    },
+  };
+}
+const soundMenu = menu('sound', INSTRUMENTS.map((inst, i) => [i, inst.name]),
+  (sound) => { state.sound = sound; changed(); });
+const rangeMenu = menu('range', [[1, '1 oct'], [1.5, '1½ oct'], [2, '2 oct']], (range) => setLayout({ range }));
+const rowsMenu = menu('rows', ROWS.map((n) => [n, n === 1 ? '1 row' : `${n} rows`]), (n) => setLayout({ rows: n }));
 
 // iOS sends no click while another finger is on the keyboard, so act on
 // pointerdown and keep click for keyboards and VoiceOver.
@@ -208,21 +255,18 @@ function onPress(el, action) {
 addEventListener('pointerup', () => setTimeout(() => { pressedByPointer = false; }, 400), true);
 addEventListener('keydown', () => { pressedByPointer = false; }, true);
 
-onPress($('sound'), nextSound);
 onPress($('octave-down'), () => shiftOctave(-1));
 onPress($('octave-up'), () => shiftOctave(1));
-for (const b of document.querySelectorAll('[data-range]')) {
-  onPress(b, () => setRange(Number(b.dataset.range)));
-}
 
 addEventListener('keydown', (e) => {
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  const semitone = CODES.indexOf(e.code);
+  if (semitone < 0 && e.code !== 'KeyZ' && e.code !== 'KeyX') return;
+  e.preventDefault(); // ' opens quick find in Firefox; letters would pick from a focused menu
   if (e.code === 'KeyZ') return shiftOctave(-1);
   if (e.code === 'KeyX') return shiftOctave(1);
-  const index = CODES.indexOf(e.code);
-  if (index < 0) return;
-  e.preventDefault(); // ' opens quick find in Firefox
-  if (index < keys.length) hold(e.code, index);
+  const key = keyForSemitone(semitone);
+  if (key) hold(e.code, key);
 });
 addEventListener('keyup', (e) => release(e.code));
 

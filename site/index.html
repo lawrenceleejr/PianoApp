@@ -23,20 +23,16 @@
 </head>
 <body>
   <main id="app">
-    <button id="sound" type="button">
-      <span id="sound-name"></span>
-      <span id="sound-next"></span>
-    </button>
+    <!-- Each menu is a native select laid invisibly over its styled value. -->
+    <div id="sound" class="menu"><span></span><select aria-label="Sound"></select></div>
     <div id="octave" role="group" aria-label="Octave">
       <button id="octave-down" type="button" aria-label="Octave down">−</button>
       <output id="span"></output>
       <button id="octave-up" type="button" aria-label="Octave up">+</button>
     </div>
-    <div id="range" role="group" aria-label="Range in octaves">
-      <button type="button" data-range="1" aria-label="1 octave">1</button>
-      <button type="button" data-range="1.5" aria-label="1.5 octaves">1½</button>
-      <button type="button" data-range="2" aria-label="2 octaves">2</button>
-      <span aria-hidden="true">oct</span>
+    <div id="layout">
+      <div id="range" class="menu"><span></span><select aria-label="Width of each row"></select></div>
+      <div id="rows" class="menu"><span></span><select aria-label="Number of rows"></select></div>
     </div>
     <div id="keys" role="group" aria-label="Piano keyboard"></div>
   </main>

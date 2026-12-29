@@ -148,6 +148,7 @@ export function playNote(ctx, out, inst, midi, t) {
   sources[0].onended = () => nodes.forEach((n) => n.disconnect());
 
   const voice = {
+    inst,
     midi,
     end,
     damp(when) {
@@ -210,8 +211,9 @@ export class Synth {
   noteOn(inst, midi, t = this.ctx.currentTime + 0.003) {
     this.voices = this.voices.filter((v) => {
       if (v.end <= t) return false;
-      if (v.midi !== midi) return true;
-      v.damp(t); // same key again: fade the old note under the new one
+      const replaced = v.midi === midi || (inst.mono && v.inst === inst);
+      if (!replaced) return true;
+      v.damp(t); // fade the old note under the new one
       return false;
     });
     while (this.voices.length >= MAX_VOICES) this.voices.shift().damp(t);
