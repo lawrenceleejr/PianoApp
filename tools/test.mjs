@@ -73,6 +73,10 @@ async function audio() {
     const sine = await render(2.5, (c) => playNote(c, c.destination, by('sine'), 69, 0));
     out.vibrato = [[0.1, 0.75], [0.85, 1.05], [1.45, 2.3]].map(([a, b]) => pitch(sine, a, b, 0.03));
 
+    const chopped = await render(1, (c) => playNote(c, c.destination, by('sine'), 48, 0));
+    chopped.fill(0, Math.round(0.4 * SR) + 40);
+    out.control = await click(chopped, 0.39, 0.6);
+
     out.voices = await (async () => {
       const ctx = new OfflineAudioContext(1, SR, SR);
       const s = new Synth(ctx);
@@ -86,6 +90,7 @@ async function audio() {
     check(`cutting a note is click-free: ${id}`, click < 0.002 && after < 0.001 && before > 0.001,
       `hf ${click.toFixed(5)}, level before ${before.toFixed(3)}`);
   }
+  check('control: an abrupt cut is detected as a click', r.control > 0.02, r.control.toFixed(3));
   for (const [id, [, after]] of Object.entries(r.tail)) check(`silent after its length: ${id}`, after === 0);
   const [none, some, full] = r.vibrato;
   check('sine vibrato absent, fading in, full', none < 1.5 && some > 1.5 && some < 15 && full > 20 && full < 27,
