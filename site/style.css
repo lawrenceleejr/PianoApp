@@ -1,0 +1,149 @@
+:root {
+  --paper: #fffff8;
+  --ink: #161514;
+  --quiet: #6b6862;
+  --line: #b9b6ac;
+  --accent: #a3261b;
+  --accent-soft: #eec9c0;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Portrait: the sound button takes the free space, the keyboard sits under the thumbs. */
+#app {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: "sound sound" 1fr "octave range" auto "keys keys" min(56%, 460px) / auto auto;
+  justify-content: stretch;
+  row-gap: 14px;
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(6px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom))
+    max(6px, env(safe-area-inset-left));
+}
+
+button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+}
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+button:disabled { color: var(--line); cursor: default; }
+
+#sound {
+  grid-area: sound;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+#sound-name { font-size: clamp(30px, 10vw, 44px); line-height: 1.1; white-space: nowrap; }
+#sound-next { font-size: 15px; font-style: italic; color: var(--quiet); white-space: nowrap; }
+#sound:active #sound-name { color: var(--accent); }
+
+#octave { grid-area: octave; justify-self: start; display: flex; align-items: center; }
+#octave button { font-size: 26px; line-height: 1; }
+#span { min-width: 68px; text-align: center; font-size: 17px; white-space: nowrap; }
+
+#range { grid-area: range; justify-self: end; display: flex; align-items: center; font-size: 17px; }
+#range button { color: var(--quiet); }
+#range button[aria-pressed="true"] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+#range span { padding-right: 8px; font-size: 15px; font-style: italic; color: var(--quiet); }
+
+#keys { grid-area: keys; position: relative; min-height: 0; cursor: pointer; touch-action: none; }
+.key {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding-bottom: 8px;
+  font-size: 13px;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.white {
+  height: 100%;
+  border: solid var(--line);
+  border-width: 1px 1px 1px 0;
+  border-radius: 0 0 4px 4px;
+  background: #fff;
+  color: var(--quiet);
+}
+.white:first-child { border-left-width: 1px; }
+.black { border-radius: 0 0 3px 3px; background: var(--ink); color: #cfccc3; }
+.white.down { background: var(--accent-soft); }
+.black.down { background: var(--accent); }
+.hint { display: none; font-size: 12px; opacity: .75; }
+
+@media (max-width: 350px) {
+  #range span { display: none; }
+}
+
+/* Phone in landscape: one slim row of controls, everything else is keyboard. */
+@media (orientation: landscape) {
+  #app {
+    grid-template: "octave sound range" 44px "keys keys keys" 1fr / 1fr auto 1fr;
+    row-gap: 6px;
+  }
+  #sound { flex-direction: row; align-items: baseline; padding: 0 12px; gap: 12px; }
+  #sound-name { font-size: 24px; line-height: 44px; }
+  #sound-next { font-size: 14px; }
+}
+@media (orientation: landscape) and (max-width: 640px) {
+  #sound-next { display: none; }
+}
+
+/* Desktop and tablets: keep real key proportions and centre the instrument. */
+@media (min-width: 700px) and (min-height: 540px) {
+  #app {
+    width: min(100%, 1080px);
+    margin: auto;
+    padding-inline: 24px;
+    grid-template: "sound sound" 130px "octave range" auto "keys keys" min(50vh, 340px) / 1fr 1fr;
+    align-content: center;
+    row-gap: 14px;
+  }
+  #sound { flex-direction: column; align-items: center; gap: 6px; }
+  #sound-name { font-size: 44px; line-height: 1.1; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hint { display: block; }
+  button:not(:disabled):hover { color: var(--accent); }
+}
