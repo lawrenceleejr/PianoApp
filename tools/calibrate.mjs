@@ -5,10 +5,15 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { open, ROOT } from './lib.mjs';
 
 const { browser, url, close } = await open();
-const page = await browser.newPage();
-await page.goto(`${url}site/icons/icon.svg`);
 
-const rows = await page.evaluate(async () => {
+async function measure(worker, workers) {
+  const page = await browser.newPage();
+  await page.goto(`${url}site/icons/icon.svg`);
+  return page.evaluate(analyseShare, [worker, workers]);
+}
+
+// Runs in the browser; each page takes every n-th instrument.
+async function analyseShare([worker, workers]) {
   const { INSTRUMENTS } = await import('/site/js/instruments.js');
   const { playNote, trimDb } = await import('/site/js/synth.js');
   const { analyse, loudness, gainFor } = await import('/tools/loudness.js');
@@ -19,8 +24,9 @@ const rows = await page.evaluate(async () => {
   const target = loudness(analyse(ref, SR));
 
   const out = [];
-  for (const inst of INSTRUMENTS) {
-    const row = { id: inst.id, trim: [], error: [], peak: [] };
+  for (const [i, inst] of INSTRUMENTS.entries()) {
+    if (i % workers !== worker) continue;
+    const row = { i, id: inst.id, trim: [], error: [], peak: [] };
     for (let midi = 36; midi <= 108; midi += 6) {
       const ctx = new OfflineAudioContext(1, SR * (inst.length + 0.1), SR);
       playNote(ctx, ctx.destination, inst, midi, 0);
@@ -35,7 +41,10 @@ const rows = await page.evaluate(async () => {
     out.push(row);
   }
   return out;
-});
+}
+
+const shares = await Promise.all([0, 1, 2, 3].map((w) => measure(w, 4)));
+const rows = shares.flat().sort((a, b) => a.i - b.i);
 await close();
 
 const cells = (a, d) => a.map((v) => v.toFixed(d).padStart(6)).join('');

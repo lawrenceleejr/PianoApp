@@ -111,6 +111,10 @@ button:disabled { color: var(--line); cursor: default; }
 .black.down { background: var(--accent); }
 .hint { display: none; font-size: 12px; opacity: .75; }
 
+@media (max-width: 350px) {
+  #range span { display: none; }
+}
+
 /* Phone in landscape: one slim row of controls, everything else is keyboard. */
 @media (orientation: landscape) {
   #app {
